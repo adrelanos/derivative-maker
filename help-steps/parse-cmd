@@ -200,6 +200,7 @@ Environment Variables:
         vm_names_to_be_exported='Whonix-Gateway-CLI Whonix-Workstation-LXQt'
 
 Advanced Options:
+  --iso [true|false]              : Build and upload ISO images for ISO-enabled flavors in dm-build-official (default: true).
   --report [true|false]           : Enable or disable build reports (default: false).
   --serial-console-enable [true|false] : Install serial-console-enable and enable serial console on ISO builds (default: false).
   --grub-bios-theme [true|false]  : Force the 4x3/BIOS grub theme and resolution in the built image regardless of build-host firmware for reproducible builds (default: true).
@@ -747,6 +748,19 @@ dist_build_one_parse_cmd() {
                      exit 1
                      ;;
                esac
+               shift 2
+               ;;
+           --iso)
+               if [ "${2:-}" = "true" ]; then
+                  export dist_build_iso_enable="true"
+                  true "${cyan}INFO: --iso true: ISO builds enabled for ISO-capable flavors.${reset}"
+               elif [ "${2:-}" = "false" ]; then
+                  export dist_build_iso_enable="false"
+                  true "${cyan}INFO: --iso false: skipping ISO builds in dm-build-official.${reset}"
+               else
+                  printf '%s\n' "${red}${bold}ERROR: supported options for --iso are 'true' or 'false'.${reset}"
+                  exit 1
+               fi
                shift 2
                ;;
            --skip-local-dependencies)
