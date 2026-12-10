@@ -230,20 +230,26 @@ export dist_build_type_long
 export VMNAME VMRAM VRAM
 
 ## Used by: developer-meta-files /usr/bin/dm-prepare-release
-vm_multiple=false
 if [ "${dist_build_type_long:-}" = "workstation" ]; then
-   vm_multiple=true
-   ## dist_build_desktop could be KDE, CLI, Xfce, LXQt, RPi or CUSTOM
-   default_if_empty vm_names_to_be_exported "Whonix-Gateway-${dist_build_desktop:-} Whonix-Workstation-${dist_build_desktop:-}"
+   default_if_empty vm_multiple "true"
 fi
+default_if_empty vm_multiple "false"
+export vm_multiple
+
 if [ "${dist_build_type_long:-}" = "custom-workstation" ]; then
    default_if_empty vm_names_to_be_exported "${VMNAME:-}"
+elif [ "${vm_multiple:-}" = "false" ] && [ "${dist_build_type_short:-}" = "whonix" ]; then
+   default_if_empty vm_names_to_be_exported "${VMNAME:-}"
+elif [ "${dist_build_type_long:-}" = "workstation" ]; then
+   ## dist_build_desktop could be KDE, CLI, Xfce, LXQt, RPi or CUSTOM
+   default_if_empty vm_names_to_be_exported "Whonix-Gateway-${dist_build_desktop:-} Whonix-Workstation-${dist_build_desktop:-}"
 fi
 if [ "${dist_build_type_short:-}" = "kicksecure" ]; then
    default_if_empty vm_names_to_be_exported "${VMNAME:-}"
 fi
 ## --flavor source fallback
 default_if_empty vm_names_to_be_exported "none"
+export vm_names_to_be_exported
 
 maybe_disable_dist_build_windows_installer() {
    if [ "${dist_build_source_run:-}" = "true" ]; then

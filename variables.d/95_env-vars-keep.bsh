@@ -75,6 +75,7 @@ env_vars_keep_list="
    VMRAM
    VRAM
    dist_unified_name
+   vm_multiple
    vm_names_to_be_exported
    target_architecture_pretty_name
    binary_build_folder_dist
