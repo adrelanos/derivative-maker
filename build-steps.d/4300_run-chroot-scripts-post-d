@@ -99,6 +99,12 @@ Not running any chroot scripts.${reset}"
 
    "${dist_source_help_steps_folder}"/unprevent-daemons-from-starting "$@"
 
+   if ${SUDO_TO_ROOT} test -f "${CHROOT_FOLDER}/usr/share/sbom/system.cdx.json"; then
+      safe-rm --force -- "${binary_image_raw_file}.cdx.json"
+      ${SUDO_TO_ROOT} cp -- "${CHROOT_FOLDER}/usr/share/sbom/system.cdx.json" "${binary_image_raw_file}.cdx.json"
+      ${SUDO_TO_ROOT} chown -- "$(id -u):$(id -g)" "${binary_image_raw_file}.cdx.json"
+   fi
+
    "${dist_source_help_steps_folder}"/unmount-raw "$@"
 
    sync
