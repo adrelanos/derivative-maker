@@ -32,6 +32,7 @@ true "INFO: 0: $0"
 ## to this script.
 forwarded_args=()
 [ -n "${build_dry_run:-}" ] || build_dry_run='false'
+[ -n "${dist_build_iso_enable:-}" ] || dist_build_iso_enable='true'
 while [ "$#" -ge 1 ]; do
   case "${1}" in
     --dry-run)
@@ -64,6 +65,25 @@ while [ "$#" -ge 1 ]; do
       forwarded_args+=( "${1}" "${2}" )
       shift 2
       ;;
+    --iso)
+      case "${2:-}" in
+        true|false)
+          dist_build_iso_enable="${2}"
+          export dist_build_iso_enable
+          ;;
+        '')
+          printf '%s\n' "ERROR: --iso requires an argument!" >&2
+          exit 1
+          ;;
+        *)
+          printf '%s\n' "ERROR: --iso only accepts 'true' or 'false' as arguments!" >&2
+          exit 1
+          ;;
+      esac
+      forwarded_args+=( "${1}" "${2}" )
+      shift 2
+      ;;
+
     --show-steps)
       export TESTING_MODE=1
       shift
@@ -213,13 +233,27 @@ if [ -n "${dist_build_multi_target_list+x}" ]; then
   done
 fi
 
+case "${dist_build_iso_enable}" in
+  true|false)
+    ;;
+  *)
+    printf '%s\n' "ERROR: dist_build_iso_enable only accepts 'true' or 'false' (got '${dist_build_iso_enable}')!" >&2
+    exit 1
+    ;;
+esac
+
+iso_target_args=()
+if [ "${dist_build_iso_enable}" = "true" ]; then
+  iso_target_args+=("--target" "iso")
+fi
+
 ############################################################
 ## Phase 0: early build setup.
 ############################################################
 
 ## Install the minimal early build dependencies the sanity tests and build
 ## machine prep needs.
-run_cmd ./build-steps.d/*_early-build-setup "${build_args[@]}" --target iso "${multi_target_args[@]}" --flavor source "$@"
+run_cmd ./build-steps.d/*_early-build-setup "${build_args[@]}" "${iso_target_args[@]}" "${multi_target_args[@]}" --flavor source "$@"
 
 ############################################################
 ## Phase 1: per-flavor sanity tests.
@@ -249,7 +283,9 @@ for flavor_item in "${flavors_list[@]}"; do
     ## need to be build first"), so skip their no-op sanity call.
     case "${flavor_item:-}" in
       kicksecure-lxqt|kicksecure-ci-tiny-do-not-use)
+      if [ "${dist_build_iso_enable}" = "true" ]; then
         run_cmd ./build-steps.d/*_sanity-tests "${build_args[@]}" --target iso --flavor "${flavor_item}" "$@"
+      fi
         ;;
       *)
         true "INFO: ${flavor_item}: no image built in ISO-only config; skipping its sanity-test."
@@ -265,16 +301,16 @@ done
 ## Use both '--target iso' and the VM targets here, because ISO builds need
 ## additional dependencies.
 
-run_cmd ./build-steps.d/*_prepare-build-machine "${build_args[@]}" --target iso "${multi_target_args[@]}" --flavor source "$@"
-run_cmd ./build-steps.d/*_cowbuilder-setup "${build_args[@]}" --target iso --target windows "${multi_target_args[@]}" --flavor source "$@"
-run_cmd ./build-steps.d/*_local-dependencies "${build_args[@]}" --target iso --target windows "${multi_target_args[@]}" --flavor source "$@"
+run_cmd ./build-steps.d/*_prepare-build-machine "${build_args[@]}" "${iso_target_args[@]}" "${multi_target_args[@]}" --flavor source "$@"
+run_cmd ./build-steps.d/*_cowbuilder-setup "${build_args[@]}" "${iso_target_args[@]}" --target windows "${multi_target_args[@]}" --flavor source "$@"
+run_cmd ./build-steps.d/*_local-dependencies "${build_args[@]}" "${iso_target_args[@]}" --target windows "${multi_target_args[@]}" --flavor source "$@"
 
 ## '--flavor source' would lead to variable dist_build_hostname being unset.
 ## Therefore using '--flavor kicksecure-cli' to create a raw base image.
-run_cmd ./build-steps.d/*_create-raw-image "${build_args[@]}" --target iso "${multi_target_args[@]}" --flavor kicksecure-cli --base-image-role create "$@"
+run_cmd ./build-steps.d/*_create-raw-image "${build_args[@]}" "${iso_target_args[@]}" "${multi_target_args[@]}" --flavor kicksecure-cli --base-image-role create "$@"
 
 ## '--target iso' is required to download calamares from backports.
-run_cmd ./build-steps.d/*_create-debian-packages "${build_args[@]}" --target iso "${multi_target_args[@]}" --flavor source --skip-published-packages true "$@"
+run_cmd ./build-steps.d/*_create-debian-packages "${build_args[@]}" "${iso_target_args[@]}" "${multi_target_args[@]}" --flavor source --skip-published-packages true "$@"
 
 ############################################################
 ## Phase 3: per-flavor image builds.
@@ -295,8 +331,13 @@ for flavor_item in "${flavors_list[@]}"; do
       ## ISO is built for Kicksecure LXQt and for the
       ## kicksecure-ci-tiny-do-not-use boot-test flavor. Not for Kicksecure
       ## CLI. Not yet for Whonix.
+    if [ "${dist_build_iso_enable}" = "true" ]; then
       true "INFO: ISO build flavor."
       run_cmd ./derivative-maker "${build_args[@]}" "${reuse_shared_args[@]}" --target iso --flavor "${flavor_item}" "$@"
+    else
+      true "INFO: dist_build_iso_enable is false; skipping ISO build for ${flavor_item}."
+    fi
+
       ;;
     *)
       true "INFO: Non-ISO build flavor."
@@ -354,8 +395,10 @@ for flavor_item in "${flavors_list[@]}"; do
 
   case "${flavor_item:-}" in
     kicksecure-lxqt)
-      true "INFO: ISO build flavor."
-      run_cmd dm-upload-images "${build_args[@]}" --target iso --flavor "${flavor_item}" "$@"
+      if [ "${dist_build_iso_enable}" = "true" ]; then
+        true "INFO: ISO build flavor."
+        run_cmd dm-upload-images "${build_args[@]}" --target iso --flavor "${flavor_item}" "$@"
+      fi
       ;;
     *)
       true "INFO: Non-ISO build flavor."
