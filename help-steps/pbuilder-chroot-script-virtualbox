@@ -71,6 +71,11 @@ ls -la -- "${HOMEVAR_VBOX_TEMP}"
 
 chown --recursive -- "dm-vbox-temp" "/home/dm-vbox-temp"
 
+vbox_temp_uid="$(id -u dm-vbox-temp)"
+mkdir --parents -- "/run/user/${vbox_temp_uid}"
+chown -- "${vbox_temp_uid}:${vbox_temp_uid}" "/run/user/${vbox_temp_uid}"
+chmod -- 0700 "/run/user/${vbox_temp_uid}"
+
 adduser "dm-vbox-temp" sudo
 printf "%s\n" "Defaults env_keep += \"OPENSSL_ia32cap\"" "dm-vbox-temp ALL=(ALL:ALL) NOPASSWD:ALL" | SUDO_EDITOR="" VISUAL="" EDITOR=tee visudo -f "/etc/sudoers.d/dm-vbox-temp_nopassword" >/dev/null
 
