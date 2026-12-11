@@ -215,6 +215,7 @@ Advanced Options:
   --reuse-cowbuilder-base [true|false] : Reuse an already-present cowbuilder base chroot instead of rebuilding it, if one exists.
   --skip-local-dependencies [true|false] : Skip build-steps.d/*_local-dependencies. Only safe when the local dependencies were already installed by an earlier run in the same session.
   --base-image-role <create|consume> : Creates or reuses a shared base image for building multiple images quicker. Mainly useful for building release images.
+  --vm-multiple [true|false]      : Package Whonix-Gateway and Whonix-Workstation into a unified archive (default: true for workstation, false otherwise). Set to false when building standalone Whonix-Gateway or Whonix-Workstation images.
   --allow-uncommitted [true|false]: Permit builds with uncommitted changes (default: false).
   --allow-untagged [true|false]   : Permit builds from non-tagged sources (default: false).
   --allow-unsigned [true|false]   : Skip git_sanity_test commit-signature verification (default: false).
@@ -747,6 +748,19 @@ dist_build_one_parse_cmd() {
                      exit 1
                      ;;
                esac
+               shift 2
+               ;;
+           --vm-multiple)
+               if [ "${2:-}" = "true" ]; then
+                  export vm_multiple="true"
+                  true "${cyan}INFO: --vm-multiple true: packaging unified multi-VM image.${reset}"
+               elif [ "${2:-}" = "false" ]; then
+                  export vm_multiple="false"
+                  true "${cyan}INFO: --vm-multiple false: packaging standalone single-VM image.${reset}"
+               else
+                  printf '%s\n' "${red}${bold}ERROR: supported options for --vm-multiple are 'true' or 'false'.${reset}"
+                  exit 1
+               fi
                shift 2
                ;;
            --skip-local-dependencies)
